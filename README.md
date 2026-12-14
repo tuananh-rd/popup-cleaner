@@ -4,7 +4,7 @@ Phần mềm máy tính (Windows/macOS/Linux) giúp **phát hiện và xử lý 
 Giao diện theo phong cách Apple, tiếng Việt. **Phần mềm chỉ phát hiện và đề xuất; người dùng là người xác nhận mọi thao tác vô hiệu hoá hoặc gỡ cài đặt.**
 
 ## Tải xuống
-Sau khi đặt mã nguồn lên GitHub và tạo tag phát hành (ví dụ `v1.0.0`), quy trình trong `.github/workflows/build.yml` tự dựng bản Windows
+Mỗi khi có mã mới trên nhánh `main`, quy trình trong `.github/workflows/build.yml` tự chạy kiểm thử, dựng bản Windows
 và đính kèm `DonPopup-windows.zip` vào mục **Releases**. Liên kết tải trực tiếp luôn trỏ tới bản mới nhất:
 `https://github.com/<tài-khoản>/<kho>/releases/latest/download/DonPopup-windows.zip`
 Giải nén và chạy `DonPopup.exe`, không cần cài Python.

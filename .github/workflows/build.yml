@@ -2,7 +2,7 @@ name: Build Windows app
 
 on:
   push:
-    tags: ["v*"]          # tạo tag v1.0.0 để phát hành
+    branches: [main]      # mỗi lần có mã mới trên main sẽ dựng và phát hành bản mới
   workflow_dispatch:      # hoặc chạy thủ công từ tab Actions
 
 permissions:
@@ -28,8 +28,11 @@ jobs:
         with:
           name: DonPopup-windows
           path: DonPopup-windows.zip
-      - name: Đính kèm vào bản phát hành
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Phát hành
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Dọn Pop-up v1.0.${{ github.run_number }}
+          make_latest: true
           files: DonPopup-windows.zip
