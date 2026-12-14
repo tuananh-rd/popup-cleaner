@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QFileDialog, QFrame, QGridLayout, QHBoxLayout, QP
 
 from ..adb import Adb, download_platform_tools, find_adb
 from ..device import device_info
-from .guide import BRAND_NOTE, BRANDS, CONNECT_HTML, STEP_NAMES, TIP_AIRPLANE, USB_HTML, dev_html, safe_mode_html
+from .guide import BRAND_NOTE, BRANDS, CONNECT_HTML, AFTER_NOTE, STEP_NAMES, TIP_AIRPLANE, USB_HTML, dev_html, safe_mode_html
 from .widgets import Dot, PhoneGlyph, button, label, run_async
 
 DOT = {"ok": "#34C759", "warn": "#FF9500", "idle": "#AEAEB2"}
@@ -86,8 +86,6 @@ class ConnectPage(QWidget):
             "Đây là menu ẩn của Android, cần bật một lần để máy tính điều khiển được điện thoại.", "g_dev"))
         self.stack.addWidget(self.page_text("Bật Gỡ lỗi USB", "Cho phép máy tính trao đổi dữ liệu với điện thoại qua cáp.", None, html=USB_HTML))
         self.stack.addWidget(self.page_connect())
-        cl.addWidget(self.stack)
-        cl.addSpacing(22)
         nav = QHBoxLayout()
         self.b_back = button("‹  Quay lại", "plain")
         self.b_back.clicked.connect(lambda: self.goto(self.step - 1))
@@ -98,6 +96,8 @@ class ConnectPage(QWidget):
         nav.addStretch()
         nav.addWidget(self.b_next)
         cl.addLayout(nav)
+        cl.addSpacing(18)
+        cl.addWidget(self.stack)
         col.addWidget(card)
         col.addStretch(1)
 
@@ -236,6 +236,13 @@ class ConnectPage(QWidget):
         al.addWidget(self.b_pick)
         al.addWidget(self.b_dl)
         v.addWidget(adb_card)
+        v.addSpacing(12)
+        f = QFrame()
+        f.setObjectName("tipcard")
+        fl = QVBoxLayout(f)
+        fl.setContentsMargins(16, 12, 16, 12)
+        fl.addWidget(label(AFTER_NOTE, "", True))
+        v.addWidget(f)
         v.addStretch()
         return w
 
@@ -250,6 +257,7 @@ class ConnectPage(QWidget):
         self.g_alt.setText(safe_mode_html(name, alt=True))
         self.g_dev.setText(dev_html(name))
         self.sync_nav()
+        QTimer.singleShot(250, lambda: self.goto(1) if self.step == 0 and self.brand_index == i else None)
 
     def goto(self, i: int) -> None:
         if i < 0 or i > LAST or (i > 0 and self.brand_index < 0):

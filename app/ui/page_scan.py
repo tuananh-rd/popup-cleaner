@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEd
 from .. import ai
 from ..scanner import AppInfo, rescan_one, scan
 from ..scoring import LEVELS, LEVELS_SHORT
+from .guide import SAFE_BANNER
 from .theme import GREEN, LEVEL_COLOR, ORANGE, RED, SUB, TEXT
 from .widgets import (Dialog, Dot, Pill, Segmented, Tile, button, card, label, run_async, separator)
 
@@ -144,6 +145,14 @@ class ScanPage(QWidget):
         self.b_scan.clicked.connect(self.start_scan)
         head.addWidget(self.b_scan, 0, Qt.AlignTop)
         root.addLayout(head)
+
+        self.safe_banner = QFrame()
+        self.safe_banner.setObjectName("tipcard")
+        bl = QVBoxLayout(self.safe_banner)
+        bl.setContentsMargins(16, 12, 16, 12)
+        bl.addWidget(label(SAFE_BANNER, "", True))
+        self.safe_banner.hide()
+        root.addWidget(self.safe_banner)
 
         self.prog_wrap = QWidget()
         pl = QVBoxLayout(self.prog_wrap)
@@ -531,6 +540,7 @@ class ScanPage(QWidget):
 
     def on_apps_changed(self) -> None:
         self.b_scan.setEnabled(self.state.connected and not self.scanning)
+        self.safe_banner.setVisible(bool(self.state.connected and (self.state.info or {}).get("safe_mode") == "1"))
         self.populate()
         if self.pending_focus:
             self.focus_package(self.pending_focus)

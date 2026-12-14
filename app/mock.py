@@ -78,7 +78,8 @@ class MockAdb:
         c = cmd.strip()
         if c.startswith("getprop"):
             return {"ro.product.model": "Demo Phone 5G", "ro.product.manufacturer": "Demo",
-                    "ro.build.version.release": "14"}.get(c.split()[-1], "") + "\n"
+                    "ro.build.version.release": "14",
+                    "ro.sys.safemode": "1" if getattr(self, "safe_mode", False) else ""}.get(c.split()[-1], "") + "\n"
         if c.startswith("pm list packages -3 -d"):
             return "".join(f"package:{p}\n" for p in self._live() if p in self.disabled)
         if c.startswith("pm list packages -3"):

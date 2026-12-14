@@ -111,4 +111,9 @@ CONNECT_HTML = ol([
 TIP_AIRPLANE = ("Mẹo: nếu quảng cáo hiện quá nhanh, hãy kéo thanh thông báo xuống và bật <b>Chế độ máy bay</b> trước. "
                 "Quảng cáo cần Internet nên thường sẽ ngừng hiện.")
 
+AFTER_NOTE = ("<b>Quan trọng:</b> khi đang ở Chế độ an toàn, các ứng dụng rác bị tắt tạm thời. "
+              "Sau khi gỡ xong, hãy <b>khởi động lại điện thoại bình thường</b> (nhấn giữ nút Nguồn → Khởi động lại) để thoát Chế độ an toàn.")
+SAFE_BANNER = ("<b>Điện thoại đang ở Chế độ an toàn.</b> Các ứng dụng đã cài đang bị tạm tắt nên chưa hoạt động. "
+               "Gỡ xong, hãy khởi động lại điện thoại bình thường (nhấn giữ nút Nguồn → Khởi động lại) để thoát chế độ này.")
+
 STEP_NAMES = ["Hãng máy", "Chế độ an toàn", "Nhà phát triển", "Gỡ lỗi USB", "Kết nối"]
