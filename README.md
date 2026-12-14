@@ -1,5 +1,7 @@
 # Dọn Pop-up cho Android
 
+<p align="center"><img src="assets/icon.png" width="120" alt="Logo"></p>
+
 Phần mềm máy tính (Windows/macOS/Linux) giúp **phát hiện và xử lý ứng dụng gây quảng cáo pop-up** trên điện thoại Android qua cáp USB (ADB).
 Giao diện theo phong cách Apple, tiếng Việt. **Phần mềm chỉ phát hiện và đề xuất; người dùng là người xác nhận mọi thao tác vô hiệu hoá hoặc gỡ cài đặt.**
 

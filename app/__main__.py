@@ -4,6 +4,7 @@ import sys
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication
 
+from .ui.logo import logo_icon
 from .ui.main_window import MainWindow
 from .ui.theme import QSS, FONT_STACK
 
@@ -17,6 +18,7 @@ def main(argv=None) -> int:
     f.setPixelSize(13)
     app.setFont(f)
     app.setStyleSheet(QSS)
+    app.setWindowIcon(logo_icon())
     w = MainWindow()
     w.show()
     return app.exec()

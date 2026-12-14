@@ -21,7 +21,7 @@ jobs:
       - name: Chạy kiểm thử
         run: python -m pytest -q tests
       - name: Đóng gói
-        run: pyinstaller --noconfirm --windowed --name DonPopup launcher.py
+        run: pyinstaller --noconfirm --windowed --name DonPopup --icon assets/icon.ico launcher.py
       - name: Nén
         run: Compress-Archive -Path dist/DonPopup -DestinationPath DonPopup-windows.zip
       - uses: actions/upload-artifact@v4
