@@ -62,4 +62,5 @@ def test_scan_and_disable_flow(monkeypatch):
     assert len(entries) == before + 1 and entries[-1]["action"] == "revoke_overlay" and entries[-1]["ok"]
     w.state.disconnect_device(manual=True)
     assert w.root.currentIndex() == 0 and w.state.paused
+    w.close()                              # chờ luồng nền kết thúc để thoát sạch
     assert not errors, errors              # không có ngoại lệ nào trong các slot giao diện

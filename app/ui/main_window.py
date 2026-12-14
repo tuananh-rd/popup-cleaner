@@ -11,7 +11,7 @@ from .page_misc import LogPage, SettingsPage
 from .page_scan import ScanPage
 from .state import AppState
 from .theme import BLUE, SUB, make_icon
-from .widgets import Dot, Toast, button, label
+from .widgets import Dot, Toast, button, label, wait_all
 
 # Chỉ số các trang trong khu vực làm việc (chỉ truy cập được sau khi đã kết nối thiết bị)
 PAGE_SCAN, PAGE_HUNTER, PAGE_LOG, PAGE_SETTINGS = range(4)
@@ -20,6 +20,11 @@ SIDEBAR_W = 230
 
 
 class MainWindow(QMainWindow):
+    def closeEvent(self, e) -> None:
+        self.p_connect.timer.stop()
+        wait_all()
+        super().closeEvent(e)
+
     """Chưa kết nối: chỉ hiện màn hình Kết nối. Đã kết nối: hiện khu vực làm việc, ẩn màn hình Kết nối."""
 
     def __init__(self, state: AppState | None = None) -> None:

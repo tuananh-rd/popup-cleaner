@@ -67,6 +67,12 @@ def run_async(fn, on_done=None, on_fail=None, on_progress=None) -> Worker:
     return w
 
 
+def wait_all(ms: int = 8000) -> None:
+    """Chờ các luồng nền kết thúc (dùng khi đóng cửa sổ để thoát sạch)."""
+    for w, _ in list(_alive):
+        w.wait(ms)
+
+
 # --- thành phần nhỏ ------------------------------------------------------------------
 def button(text: str, role: str = "secondary", parent=None) -> QPushButton:
     b = QPushButton(text, parent)
