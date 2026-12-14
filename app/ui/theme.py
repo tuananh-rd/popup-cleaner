@@ -12,7 +12,7 @@ TILE_COLORS = ["#FF9F0A", "#FF453A", "#30B0C7", "#5E5CE6", "#32ADE6", "#34C759",
 FONT_STACK = '"SF Pro Text", "SF Pro Display", "Helvetica Neue", "Segoe UI Variable", "Segoe UI", "Inter", "Noto Sans", "Roboto", sans-serif'
 
 QSS = f"""
-* {{ font-family: {FONT_STACK}; font-size: 13px; color: {TEXT}; outline: none; }}
+* {{ font-family: {FONT_STACK}; font-size: 14px; color: {TEXT}; outline: none; }}
 QMainWindow, QWidget#page, QWidget#root {{ background: {BG}; }}
 QScrollArea {{ border: none; background: transparent; }}
 QScrollArea > QWidget > QWidget {{ background: transparent; }}
@@ -22,21 +22,26 @@ QLabel {{ background: transparent; }}
 QWidget#sidebar {{ background: #ECECF0; border-right: 1px solid #DCDCE1; }}
 QLabel#appname {{ font-size: 15px; font-weight: 700; }}
 QLabel#appsub {{ color: {SUB}; font-size: 11px; }}
-QPushButton#nav {{ text-align: left; padding: 9px 12px; border: none; border-radius: 9px;
-    background: transparent; font-size: 13px; font-weight: 500; }}
+QPushButton#nav {{ text-align: left; padding: 11px 14px; border: none; border-radius: 10px;
+    background: transparent; font-size: 14px; font-weight: 500; }}
 QPushButton#nav:hover {{ background: rgba(0,0,0,0.05); }}
 QPushButton#nav:checked {{ background: rgba(0,113,227,0.14); color: {BLUE}; font-weight: 600; }}
 
 /* Chữ */
-QLabel#title {{ font-size: 28px; font-weight: 700; }}
-QLabel#subtitle {{ color: {SUB}; font-size: 14px; }}
-QLabel#section {{ color: {SUB}; font-size: 11px; font-weight: 600; letter-spacing: 0.6px; }}
-QLabel#h2 {{ font-size: 18px; font-weight: 600; }}
+QLabel#title {{ font-size: 30px; font-weight: 700; }}
+QLabel#hero {{ font-size: 32px; font-weight: 700; }}
+QLabel#caption {{ color: {SUB}; font-size: 12px; }}
+QLabel#subtitle {{ color: {SUB}; font-size: 15px; }}
+QLabel#section {{ color: {SUB}; font-size: 12px; font-weight: 600; letter-spacing: 0.7px; }}
+QLabel#h2 {{ font-size: 19px; font-weight: 600; }}
 QLabel#muted {{ color: {SUB}; }}
 QLabel#mono {{ color: {SUB}; font-size: 12px; }}
 
 /* Thẻ */
-QFrame#card {{ background: {CARD}; border-radius: 14px; border: 1px solid #E8E8ED; }}
+QFrame#card {{ background: {CARD}; border-radius: 16px; border: 1px solid #E8E8ED; }}
+QFrame#stepcard {{ background: {CARD}; border-radius: 16px; border: 1px solid #E8E8ED; }}
+QFrame#actile {{ background: #F5F5F7; border-radius: 12px; }}
+QFrame#devicecard {{ background: rgba(255,255,255,0.75); border-radius: 12px; border: 1px solid #DEDEE3; }}
 QFrame#stat {{ background: {CARD}; border-radius: 14px; border: 1px solid #E8E8ED; }}
 QFrame#vsep {{ background: {LINE}; border: none; }}
 QFrame#sep {{ background: {LINE}; max-height: 1px; min-height: 1px; border: none; }}
@@ -44,7 +49,7 @@ QFrame#note {{ background: #F5F5F7; border-radius: 10px; }}
 QFrame#aibox {{ background: #F0F6FF; border-radius: 10px; border: 1px solid #D6E6FB; }}
 
 /* Nút */
-QPushButton {{ border-radius: 9px; padding: 8px 16px; font-weight: 500; border: none; }}
+QPushButton {{ border-radius: 10px; padding: 9px 18px; font-weight: 500; border: none; }}
 QPushButton[role="primary"] {{ background: {BLUE}; color: white; font-weight: 600; }}
 QPushButton[role="primary"]:hover {{ background: #0A84FF; }}
 QPushButton[role="primary"]:pressed {{ background: #0062C4; }}
@@ -62,11 +67,11 @@ QPushButton:disabled {{ background: #EDEDF0; color: #AEAEB2; }}
 
 /* Phân đoạn */
 QFrame#segmented {{ background: #E3E3E8; border-radius: 9px; }}
-QPushButton#seg {{ background: transparent; border-radius: 7px; padding: 5px 16px; font-weight: 500; }}
+QPushButton#seg {{ background: transparent; border-radius: 8px; padding: 6px 18px; font-weight: 500; }}
 QPushButton#seg:checked {{ background: white; font-weight: 600; }}
 
 /* Pill */
-QLabel#pill {{ border-radius: 9px; padding: 2px 10px; font-size: 11px; font-weight: 600; }}
+QLabel#pill {{ border-radius: 10px; padding: 3px 11px; font-size: 12px; font-weight: 600; }}
 QLabel#pill[level="high"] {{ background: rgba(255,59,48,0.12); color: #D70015; }}
 QLabel#pill[level="medium"] {{ background: rgba(255,149,0,0.15); color: #B25000; }}
 QLabel#pill[level="low"] {{ background: rgba(52,199,89,0.15); color: #248A3D; }}

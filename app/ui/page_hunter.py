@@ -17,7 +17,7 @@ class HunterPage(QWidget):
         self.watching = False
         self.busy = False
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(36, 30, 36, 24)
+        outer.setContentsMargins(40, 34, 40, 28)
         outer.setSpacing(14)
         outer.addWidget(label("Giám sát trực tiếp", "title"))
         outer.addWidget(label("Phương pháp xác định ứng dụng gây quảng cáo chính xác nhất: giám sát thiết bị ngay tại thời điểm quảng cáo xuất hiện.", "subtitle", True))

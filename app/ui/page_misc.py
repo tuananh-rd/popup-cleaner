@@ -19,7 +19,7 @@ class LogPage(QWidget):
         self.setObjectName("page")
         self.state, self.toast = state, toast
         root = QVBoxLayout(self)
-        root.setContentsMargins(36, 30, 36, 24)
+        root.setContentsMargins(40, 34, 40, 28)
         root.setSpacing(14)
         root.addWidget(label("Nhật ký thao tác", "title"))
         root.addWidget(label("Lịch sử các thao tác đã thực hiện trên thiết bị. Có thể hoàn tác khi cần thiết.", "subtitle"))
@@ -98,7 +98,7 @@ class SettingsPage(QWidget):
         body.setObjectName("page")
         sa.setWidget(body)
         root = QVBoxLayout(body)
-        root.setContentsMargins(36, 30, 36, 30)
+        root.setContentsMargins(40, 34, 40, 34)
         root.setSpacing(14)
         root.addWidget(label("Cài đặt", "title"))
         cfg = state.config

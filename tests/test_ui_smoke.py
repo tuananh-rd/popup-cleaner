@@ -8,6 +8,8 @@ pytest.importorskip("PySide6.QtWidgets")
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from app.ui.main_window import MainWindow
+from app.mock import MockAdb
+from app.device import device_info
 from app.ui.theme import QSS
 
 
@@ -26,8 +28,11 @@ def test_scan_and_disable_flow(monkeypatch):
     app = QApplication.instance() or QApplication([])
     app.setStyleSheet(QSS)
     w = MainWindow(); w.show()
-    w.p_connect.use_demo()
-    w.go(1)
+    assert w.root.currentIndex() == 0          # mở app: màn hình kết nối
+    m = MockAdb()
+    w.state.set_device(m, device_info(m), simulated=True)
+    assert w.root.currentIndex() == 1          # đã kết nối: vào các tính năng
+    w.go(0)
     w.p_scan.start_scan()
     wait(lambda: w.state.scanned)
     sc = w.p_scan
@@ -45,4 +50,6 @@ def test_scan_and_disable_flow(monkeypatch):
     wait(lambda: not sc.current.has_overlay)
     entries = w.state.log.entries()
     assert len(entries) == before + 1 and entries[-1]["action"] == "revoke_overlay" and entries[-1]["ok"]
+    w.state.disconnect_device(manual=True)
+    assert w.root.currentIndex() == 0 and w.state.paused
     assert not errors, errors              # không có ngoại lệ nào trong các slot giao diện

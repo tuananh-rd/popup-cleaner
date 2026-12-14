@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import zlib
 
-from PySide6.QtCore import QObject, QRectF, Qt, QThread, QTimer, Signal, Slot
-from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter
+from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QThread, QTimer, Signal, Slot
+from PySide6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen
 from PySide6.QtWidgets import (QDialog, QFrame, QGraphicsDropShadowEffect, QHBoxLayout, QLabel,
                                QPushButton, QVBoxLayout, QWidget)
 
@@ -246,6 +246,7 @@ class Toast(QLabel):
                            "padding:10px 18px;font-weight:500;")
         self.setAlignment(Qt.AlignCenter)
         self.hide()
+        self.offset = 0          # dịch ngang khi có thanh bên
         self._t = QTimer(self, singleShot=True, interval=3800)
         self._t.timeout.connect(self.hide)
 
@@ -256,7 +257,53 @@ class Toast(QLabel):
         self.setWordWrap(full > w)
         self.setFixedWidth(w)
         self.adjustSize()
-        self.move((self.parent().width() - self.width()) // 2 + 115, 16)
+        self.move((self.parent().width() - self.width()) // 2 + self.offset, 16)
         self.show()
         self.raise_()
         self._t.start()
+
+
+class PhoneGlyph(QWidget):
+    """Hình điện thoại minh hoạ trạng thái kết nối: idle (xám) / warn (cam) / ok (xanh lá)."""
+    COLORS = {"idle": "#AEAEB2", "warn": "#FF9500", "ok": "#34C759"}
+
+    def __init__(self, size: int = 132) -> None:
+        super().__init__()
+        self.setFixedSize(size, size)
+        self.kind = "idle"
+
+    def set_kind(self, kind: str) -> None:
+        self.kind = kind
+        self.update()
+
+    def paintEvent(self, _e) -> None:
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        s = self.width()
+        body = QRectF(s * .27, s * .05, s * .46, s * .90)
+        g = QLinearGradient(0, body.top(), 0, body.bottom())
+        g.setColorAt(0, QColor("#FFFFFF"))
+        g.setColorAt(1, QColor("#EFEFF4"))
+        p.setBrush(g)
+        p.setPen(QPen(QColor("#3A3A3C"), 3))
+        p.drawRoundedRect(body, s * .09, s * .09)
+        p.setPen(Qt.NoPen)
+        p.setBrush(QColor("#3A3A3C"))
+        p.drawRoundedRect(QRectF(s * .43, s * .10, s * .14, s * .03), s * .015, s * .015)
+        col = QColor(self.COLORS.get(self.kind, "#AEAEB2"))
+        c, r = QPointF(s * .68, s * .70), s * .19
+        p.setBrush(QColor("#F5F5F7"))
+        p.drawEllipse(c, r + 4, r + 4)       # viền tách khỏi thân máy
+        p.setBrush(col)
+        p.drawEllipse(c, r, r)
+        p.setBrush(Qt.NoBrush)
+        p.setPen(QPen(QColor("white"), s * .028, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
+        if self.kind == "ok":
+            p.drawPolyline([QPointF(c.x() - r * .45, c.y() + r * .02), QPointF(c.x() - r * .1, c.y() + r * .37),
+                            QPointF(c.x() + r * .5, c.y() - r * .35)])
+        elif self.kind == "warn":
+            p.drawLine(QPointF(c.x(), c.y() - r * .45), QPointF(c.x(), c.y() + r * .08))
+            p.drawPoint(QPointF(c.x(), c.y() + r * .42))
+        else:
+            for dx in (-.42, 0, .42):
+                p.drawPoint(QPointF(c.x() + r * dx, c.y()))

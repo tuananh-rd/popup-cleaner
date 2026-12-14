@@ -20,7 +20,8 @@ class AppState(QObject):
         self.config = Config.load()
         self.log = ActionLog()
         self.adb = None
-        self.demo = False
+        self.simulated = False     # chỉ dùng cho kiểm thử tự động
+        self.paused = False        # người dùng chủ động ngắt kết nối
         self.info: dict[str, str] = {}
         self.apps: list = []
         self.scanned = False
@@ -31,9 +32,10 @@ class AppState(QObject):
     def connected(self) -> bool:
         return self.adb is not None
 
-    def set_device(self, adb, info: dict, demo: bool = False) -> None:
-        same = self.adb is not None and getattr(self.adb, "serial", None) == getattr(adb, "serial", 0) and self.demo == demo
-        self.adb, self.info, self.demo = adb, info, demo
+    def set_device(self, adb, info: dict, simulated: bool = False) -> None:
+        same = self.adb is not None and getattr(self.adb, "serial", None) == getattr(adb, "serial", 0) and self.simulated == simulated
+        self.adb, self.info, self.simulated = adb, info, simulated
+        self.paused = False
         if not same:
             self.apps, self.scanned = [], False
             self.hunter = Hunter(adb)
@@ -41,9 +43,10 @@ class AppState(QObject):
         self.device_changed.emit()
         self.apps_changed.emit()
 
-    def disconnect_device(self) -> None:
+    def disconnect_device(self, manual: bool = False) -> None:
         self.adb = self.actions = self.hunter = None
-        self.demo = False
+        self.simulated = False
+        self.paused = manual       # True: người dùng chủ động ngắt, không tự kết nối lại
         self.info, self.apps, self.scanned = {}, [], False
         self.device_changed.emit()
         self.apps_changed.emit()

@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEd
 from .. import ai
 from ..scanner import AppInfo, rescan_one, scan
 from ..scoring import LEVELS, LEVELS_SHORT
-from .theme import GREEN, LEVEL_COLOR, ORANGE, RED, SUB
+from .theme import GREEN, LEVEL_COLOR, ORANGE, RED, SUB, TEXT
 from .widgets import (Dialog, Dot, Pill, Segmented, Tile, button, card, label, run_async, separator)
 
 KIND_COLOR = {"evidence": RED, "warn": ORANGE, "info": "#AEAEB2"}
@@ -130,12 +130,12 @@ class ScanPage(QWidget):
         self.pending_focus: str | None = None
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(36, 30, 36, 24)
-        root.setSpacing(14)
+        root.setContentsMargins(40, 34, 40, 28)
+        root.setSpacing(16)
 
         head = QHBoxLayout()
         col = QVBoxLayout()
-        col.setSpacing(2)
+        col.setSpacing(5)
         col.addWidget(label("Quét ứng dụng", "title"))
         col.addWidget(label("Phân tích các ứng dụng đã cài đặt để nhận diện dấu hiệu gây quảng cáo pop-up. Mọi quyết định xử lý do người dùng thực hiện.", "subtitle", True))
         head.addLayout(col, 1)
@@ -260,39 +260,58 @@ class ScanPage(QWidget):
         h.addLayout(r)
         v.addLayout(h)
 
+        self.reasons_open = False
         v.addWidget(label("CĂN CỨ ĐÁNH GIÁ", "section"))
         self.d_reasons = QVBoxLayout()
-        self.d_reasons.setSpacing(7)
+        self.d_reasons.setSpacing(8)
         v.addLayout(self.d_reasons)
+        self.b_more = button("", "plain")
+        self.b_more.setStyleSheet("padding:2px 0;text-align:left;")
+        self.b_more.clicked.connect(self.toggle_reasons)
+        v.addWidget(self.b_more, 0, Qt.AlignLeft)
 
-        v.addWidget(separator())
+        v.addSpacing(4)
+        v.addWidget(label("THÔNG TIN ỨNG DỤNG", "section"))
         grid = QGridLayout()
-        grid.setHorizontalSpacing(16)
-        grid.setVerticalSpacing(6)
+        grid.setHorizontalSpacing(24)
+        grid.setVerticalSpacing(12)
         self.d_info = {}
         for i, k in enumerate(("Nguồn cài đặt", "Thời gian cài đặt", "Cập nhật gần nhất", "Phiên bản", "Số quyền yêu cầu")):
-            grid.addWidget(label(k, "muted"), i, 0)
-            val = label("", "")
-            val.setWordWrap(True)
+            cell = QVBoxLayout()
+            cell.setSpacing(1)
+            cell.addWidget(label(k, "caption"))
+            val = label("", "", True)
+            val.setStyleSheet("font-weight:500;")
             val.setTextInteractionFlags(Qt.TextSelectableByMouse)
-            grid.addWidget(val, i, 1)
+            cell.addWidget(val)
+            grid.addLayout(cell, i // 2, i % 2)
             self.d_info[k] = val
+        grid.setColumnStretch(0, 1)
         grid.setColumnStretch(1, 1)
         v.addLayout(grid)
 
-        v.addWidget(separator())
+        v.addSpacing(4)
         v.addWidget(label("HOẠT ĐỘNG GẦN ĐÂY", "section"))
-        g2 = QGridLayout()
-        g2.setHorizontalSpacing(16)
-        g2.setVerticalSpacing(6)
-        for i, k in enumerate(("Tự mở giao diện", "Thông báo đang hiển thị", "Đánh thức thiết bị", "Dịch vụ chạy nền")):
-            g2.addWidget(label(k, "muted"), i, 0)
-            val = label("", "")
-            g2.addWidget(val, i, 1)
-            self.d_info[k] = val
-        g2.setColumnStretch(1, 1)
-        v.addLayout(g2)
-        self.d_act_note = label("Dữ liệu được đọc từ nhật ký hệ thống của thiết bị nên chỉ phản ánh khoảng thời gian gần đây.", "mono", True)
+        tiles = QHBoxLayout()
+        tiles.setSpacing(10)
+        self.d_tiles = {}
+        for key, cap in (("bg", "Tự mở giao diện"), ("notif", "Thông báo đang hiển thị"),
+                         ("alarm", "Đánh thức thiết bị"), ("svc", "Dịch vụ chạy nền")):
+            f = QFrame()
+            f.setObjectName("actile")
+            fl = QVBoxLayout(f)
+            fl.setContentsMargins(10, 12, 10, 12)
+            fl.setSpacing(2)
+            num = label("–")
+            num.setAlignment(Qt.AlignCenter)
+            c = label(cap, "caption", True)
+            c.setAlignment(Qt.AlignCenter)
+            fl.addWidget(num)
+            fl.addWidget(c)
+            tiles.addWidget(f, 1)
+            self.d_tiles[key] = (f, num)
+        v.addLayout(tiles)
+        self.d_act_note = label("Dữ liệu được đọc từ nhật ký hệ thống của thiết bị nên chỉ phản ánh khoảng thời gian gần đây.", "caption", True)
         v.addWidget(self.d_act_note)
 
         self.ai_box = QFrame()
@@ -362,24 +381,8 @@ class ScanPage(QWidget):
         self.d_pkg.setText(a.package)
         self.d_pill.set(LEVELS[a.level], a.level)
         self.d_score.setText(f"Điểm rủi ro {a.score}/100")
-        while self.d_reasons.count():
-            w = self.d_reasons.takeAt(0).widget()
-            if w:
-                w.deleteLater()
-        for s in a.signals or []:
-            row = QWidget()
-            rl = QHBoxLayout(row)
-            rl.setContentsMargins(0, 0, 0, 0)
-            rl.setSpacing(10)
-            rl.addWidget(Dot(KIND_COLOR[s.kind]), 0, Qt.AlignTop)
-            rl.itemAt(0).widget().setContentsMargins(0, 6, 0, 0)
-            txt = label(s.text, "", True)
-            if s.kind == "evidence":
-                txt.setStyleSheet(f"font-weight:600;color:{RED};")
-            rl.addWidget(txt, 1)
-            self.d_reasons.addWidget(row)
-        if not a.signals:
-            self.d_reasons.addWidget(label("Không phát hiện dấu hiệu bất thường.", "muted"))
+        self.reasons_open = False
+        self.render_reasons()
         inst = a.installer
         names = {"com.android.vending": "Google Play", "com.google.android.packageinstaller": "Tệp APK (cài đặt thủ công)",
                  "com.android.packageinstaller": "Tệp APK (cài đặt thủ công)", "com.sec.android.app.samsungapps": "Samsung Galaxy Store"}
@@ -409,16 +412,54 @@ class ScanPage(QWidget):
         for b in (self.b_overlay, self.b_acc, self.b_disable, self.b_remove):
             b.setEnabled(not prot)
 
+    REASONS_SHOWN = 4
+
+    def render_reasons(self) -> None:
+        a = self.current
+        while self.d_reasons.count():
+            w = self.d_reasons.takeAt(0).widget()
+            if w:
+                w.deleteLater()
+        sigs = list(a.signals) if a else []
+        shown = sigs if (self.reasons_open or len(sigs) <= self.REASONS_SHOWN) else sigs[:self.REASONS_SHOWN]
+        for sg in shown:
+            row = QWidget()
+            rl = QHBoxLayout(row)
+            rl.setContentsMargins(0, 0, 0, 0)
+            rl.setSpacing(10)
+            dot = Dot(KIND_COLOR[sg.kind])
+            dot.setContentsMargins(0, 7, 0, 0)
+            rl.addWidget(dot, 0, Qt.AlignTop)
+            txt = label(sg.text, "", True)
+            if sg.kind == "evidence":
+                txt.setStyleSheet(f"font-weight:600;color:{RED};")
+            rl.addWidget(txt, 1)
+            self.d_reasons.addWidget(row)
+        if not sigs:
+            self.d_reasons.addWidget(label("Không phát hiện dấu hiệu bất thường.", "muted"))
+        extra = len(sigs) - self.REASONS_SHOWN
+        self.b_more.setVisible(extra > 0)
+        self.b_more.setText("Thu gọn" if self.reasons_open else f"Xem thêm {extra} dấu hiệu")
+
+    def toggle_reasons(self) -> None:
+        self.reasons_open = not self.reasons_open
+        self.render_reasons()
+
     def show_activity(self, a: AppInfo) -> None:
-        def put(key: str, val, fmt, bad: bool) -> None:
-            lbl = self.d_info[key]
-            lbl.setText("Không thể đọc dữ liệu" if val is None else fmt(val))
-            lbl.setStyleSheet(f"font-weight:600;color:{ORANGE};" if bad and val is not None
-                              else (f"color:{SUB};" if val is None else ""))
-        put("Tự mở giao diện", a.bg_starts, lambda n: f"{n} lần" if n else "Không có", (a.bg_starts or 0) >= 3)
-        put("Thông báo đang hiển thị", a.notif_count, lambda n: f"{n} thông báo" if n else "Không có", (a.notif_count or 0) >= 3)
-        put("Đánh thức thiết bị", a.alarm_wakeups, lambda n: f"{n} lần" if n else "Không có", (a.alarm_wakeups or 0) >= 30)
-        put("Dịch vụ chạy nền", a.services, lambda n: f"{n} dịch vụ" if n else "Không có", False)
+        def put(key: str, val, bad: bool) -> None:
+            frame, num = self.d_tiles[key]
+            if val is None:
+                num.setText("–")
+                num.setStyleSheet(f"font-size:24px;font-weight:700;color:{SUB};")
+                frame.setToolTip("Không thể đọc dữ liệu từ thiết bị")
+            else:
+                num.setText(str(val))
+                num.setStyleSheet(f"font-size:24px;font-weight:700;color:{ORANGE if bad else TEXT};")
+                frame.setToolTip("")
+        put("bg", a.bg_starts, (a.bg_starts or 0) >= 3)
+        put("notif", a.notif_count, (a.notif_count or 0) >= 3)
+        put("alarm", a.alarm_wakeups, (a.alarm_wakeups or 0) >= 30)
+        put("svc", a.services, False)
 
     # --- danh sách ----------------------------------------------------------------
     def attention(self, a: AppInfo) -> bool:
@@ -454,7 +495,7 @@ class ScanPage(QWidget):
                 sel_row = i
         self.listw.blockSignals(False)
         if not s.connected:
-            self.empty("Chưa kết nối thiết bị", "Kết nối điện thoại hoặc sử dụng chế độ dùng thử để trải nghiệm phần mềm.", "Đi tới Kết nối thiết bị", lambda: s.goto.emit(0))
+            self.empty("Thiết bị đã ngắt kết nối", "Hãy kết nối lại thiết bị để tiếp tục.", None, None)
         elif not s.scanned and not self.scanning:
             self.empty("Sẵn sàng quét", "Phần mềm sẽ kiểm tra từng ứng dụng đã cài đặt và đánh giá mức độ rủi ro. Quá trình quét không làm thay đổi dữ liệu trên thiết bị.", "Bắt đầu quét", self.start_scan)
         elif not shown and s.scanned:
@@ -609,7 +650,7 @@ class ScanPage(QWidget):
             return
         if not cfg.ai_key:
             self.toast("Chưa cấu hình khoá API. Vui lòng thêm trong Cài đặt (không bắt buộc).", False)
-            self.state.goto.emit(4)
+            self.state.goto.emit(3)   # Cài đặt
             return
         if not self.ai_ok:
             if not Dialog.ask(self, "Gửi thông tin tới dịch vụ AI?",

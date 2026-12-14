@@ -13,7 +13,6 @@ Giải nén và chạy `DonPopup.exe`, không cần cài Python.
 ```
 pip install -r requirements.txt
 python -m app            # kết nối điện thoại thật
-python -m app --demo     # chế độ dùng thử với thiết bị mô phỏng (không tác động thiết bị thật)
 ```
 Windows: bấm đúp `run.bat`. Muốn ra file `.exe`: `build_exe.bat`.
 ADB: phần mềm tự tìm; nếu chưa có, chọn **Tải ADB tự động** tại màn hình Kết nối thiết bị.
@@ -46,7 +45,7 @@ app/scanner.py    quét máy
 app/actions.py    thu hồi quyền / tắt / xoá / khôi phục (+ nhật ký)
 app/hunter.py     giám sát trực tiếp
 app/ai.py         hỏi AI (tuỳ chọn)
-app/mock.py       thiết bị mô phỏng để dùng thử và kiểm thử
+app/mock.py       thiết bị mô phỏng dùng cho kiểm thử
 app/ui/           giao diện PySide6
 tests/            pytest
 ```

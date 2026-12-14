@@ -1,4 +1,4 @@
-"""Chạy: python -m app   (thêm --demo để mở ở chế độ dùng thử với thiết bị mô phỏng)"""
+"""Chạy: python -m app"""
 import sys
 
 from PySide6.QtGui import QFont
@@ -18,8 +18,6 @@ def main(argv=None) -> int:
     app.setFont(f)
     app.setStyleSheet(QSS)
     w = MainWindow()
-    if "--demo" in argv:
-        w.p_connect.use_demo()
     w.show()
     return app.exec()
 

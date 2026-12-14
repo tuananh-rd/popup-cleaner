@@ -1,161 +1,203 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QTimer, Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QHBoxLayout, QProgressBar, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QProgressBar, QScrollArea, QVBoxLayout, QWidget)
 
-from ..adb import Adb, AdbError, download_platform_tools, find_adb
+from ..adb import Adb, download_platform_tools, find_adb
 from ..device import device_info
-from ..mock import MockAdb
-from .widgets import Tile, button, card, label, run_async, separator
+from .widgets import Dot, PhoneGlyph, Tile, button, label, run_async
+
+STEPS = [
+    ("Bật Tuỳ chọn nhà phát triển", "Vào Cài đặt → Giới thiệu điện thoại → nhấn 7 lần vào “Số hiệu bản dựng”."),
+    ("Bật Gỡ lỗi USB", "Vào Cài đặt → Tuỳ chọn nhà phát triển → bật “Gỡ lỗi USB”."),
+    ("Kết nối cáp và cấp quyền", "Cắm cáp USB, chọn “Luôn cho phép từ máy tính này” rồi nhấn Cho phép trên điện thoại."),
+]
+DOT = {"ok": "#34C759", "warn": "#FF9500", "idle": "#AEAEB2"}
 
 
 class ConnectPage(QWidget):
+    """Màn hình đầu tiên: kết nối thiết bị. Hiển thị toàn cửa sổ cho tới khi kết nối thành công."""
+
     def __init__(self, state, toast) -> None:
         super().__init__()
         self.setObjectName("page")
         self.state, self.toast = state, toast
         self.busy = False
+
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         sa = QScrollArea()
         sa.setWidgetResizable(True)
+        sa.setFrameShape(QFrame.NoFrame)
         outer.addWidget(sa)
         body = QWidget()
         body.setObjectName("page")
         sa.setWidget(body)
-        root = QVBoxLayout(body)
-        root.setContentsMargins(36, 30, 36, 30)
-        root.setSpacing(16)
+        hb = QHBoxLayout(body)
+        hb.setContentsMargins(40, 40, 40, 36)
+        hb.addStretch(1)
+        colw = QWidget()
+        colw.setObjectName("page")
+        colw.setMinimumWidth(600)
+        colw.setMaximumWidth(820)
+        hb.addWidget(colw, 100)
+        hb.addStretch(1)
+        col = QVBoxLayout(colw)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(0)
 
-        root.addWidget(label("Kết nối thiết bị", "title"))
-        root.addWidget(label("Kết nối điện thoại Android bằng cáp USB để bắt đầu. Phần mềm chỉ phát hiện và đề xuất; mọi thao tác xử lý đều do người dùng xác nhận.", "subtitle", True))
+        # --- phần đầu: hình minh hoạ, tiêu đề, trạng thái ---------------------------------
+        self.glyph = PhoneGlyph(132)
+        col.addWidget(self.glyph, 0, Qt.AlignHCenter)
+        col.addSpacing(10)
+        hero = label("Kết nối điện thoại Android", "hero")
+        hero.setAlignment(Qt.AlignCenter)
+        col.addWidget(hero)
+        col.addSpacing(14)
 
-        # Thẻ trạng thái
-        c, lay = card(QHBoxLayout, (22, 20, 22, 20), 18)
-        self.tile = Tile("idle", 60, "☎")
-        lay.addWidget(self.tile)
-        col = QVBoxLayout()
-        col.setSpacing(3)
-        self.st_title = label("Chưa kết nối", "h2")
-        self.st_sub = label("", "muted", True)
-        col.addStretch()
-        col.addWidget(self.st_title)
+        row = QHBoxLayout()
+        row.setSpacing(9)
+        row.addStretch()
+        self.dot = Dot(DOT["idle"], 10)
+        self.st_title = label("", "h2")
+        row.addWidget(self.dot)
+        row.addWidget(self.st_title)
+        row.addStretch()
+        col.addLayout(row)
+        col.addSpacing(4)
+        self.st_sub = label("", "subtitle", True)
+        self.st_sub.setAlignment(Qt.AlignCenter)
         col.addWidget(self.st_sub)
-        col.addStretch()
-        lay.addLayout(col, 1)
-        self.b_refresh = button("Làm mới", "secondary")
-        self.b_refresh.clicked.connect(self.poll)
-        self.b_demo = button("Chế độ dùng thử", "plain")
-        self.b_demo.clicked.connect(self.use_demo)
-        self.b_scan = button("Quét ứng dụng", "primary")
-        self.b_scan.clicked.connect(lambda: state.goto.emit(1))
-        lay.addWidget(self.b_demo)
-        lay.addWidget(self.b_refresh)
-        lay.addWidget(self.b_scan)
-        root.addWidget(c)
+        col.addSpacing(18)
+        self.b_main = button("Kiểm tra lại", "primary")
+        self.b_main.setMinimumWidth(160)
+        self.b_main.clicked.connect(self.retry)
+        col.addWidget(self.b_main, 0, Qt.AlignHCenter)
+        col.addSpacing(34)
 
-        # Hướng dẫn
-        root.addWidget(label("CHUẨN BỊ THIẾT BỊ", "section"))
-        c2, l2 = card(QVBoxLayout, (22, 6, 22, 6), 0)
-        steps = [("Bật Tuỳ chọn nhà phát triển",
-                  "Vào Cài đặt → Giới thiệu điện thoại → nhấn 7 lần vào “Số hiệu bản dựng” (Build number)."),
-                 ("Bật Gỡ lỗi USB",
-                  "Vào Cài đặt → Tuỳ chọn nhà phát triển → bật “Gỡ lỗi USB” (USB debugging)."),
-                 ("Kết nối cáp và cấp quyền",
-                  "Trên điện thoại sẽ xuất hiện hộp thoại “Cho phép gỡ lỗi USB?”. Chọn “Luôn cho phép từ máy tính này” rồi nhấn Cho phép.")]
-        for i, (t, d) in enumerate(steps, 1):
-            row = QHBoxLayout()
-            row.setContentsMargins(0, 14, 0, 14)
-            row.setSpacing(14)
-            n = Tile("n" + str(i), 30, str(i))
+        # --- 3 bước chuẩn bị -------------------------------------------------------------
+        col.addWidget(label("CHUẨN BỊ ĐIỆN THOẠI", "section"))
+        col.addSpacing(10)
+        steps = QHBoxLayout()
+        steps.setSpacing(14)
+        for i, (t, d) in enumerate(STEPS, 1):
+            f = QFrame()
+            f.setObjectName("stepcard")
+            fl = QVBoxLayout(f)
+            fl.setContentsMargins(18, 16, 18, 18)
+            fl.setSpacing(6)
+            n = Tile(f"step{i}", 30, str(i))
             n.color = QColor("#0071E3")
-            row.addWidget(n, 0, Qt.AlignTop)
-            col = QVBoxLayout()
-            col.setSpacing(2)
-            col.addWidget(label(t, ""))
-            col.itemAt(0).widget().setStyleSheet("font-weight:600;")
-            col.addWidget(label(d, "muted", True))
-            row.addLayout(col, 1)
-            l2.addLayout(row)
-            if i < len(steps):
-                l2.addWidget(separator())
-        root.addWidget(c2)
-        root.addWidget(label("Lưu ý: nếu quảng cáo che kín màn hình, hãy khởi động thiết bị ở Chế độ an toàn (nhấn giữ nút nguồn, sau đó nhấn giữ “Tắt nguồn”) để truy cập Cài đặt.", "muted", True))
+            fl.addWidget(n, 0, Qt.AlignLeft)
+            fl.addSpacing(4)
+            tt = label(t)
+            tt.setStyleSheet("font-weight:600;font-size:15px;")
+            tt.setWordWrap(True)
+            fl.addWidget(tt)
+            fl.addWidget(label(d, "muted", True))
+            fl.addStretch()
+            steps.addWidget(f, 1)
+        col.addLayout(steps)
+        col.addSpacing(12)
+        tip = label("Nếu quảng cáo che kín màn hình, hãy khởi động thiết bị ở Chế độ an toàn (nhấn giữ nút nguồn, sau đó nhấn giữ “Tắt nguồn”) để truy cập Cài đặt.", "caption", True)
+        col.addWidget(tip)
+        col.addSpacing(26)
 
-        # ADB
-        root.addWidget(label("CÔNG CỤ ADB", "section"))
-        c3, l3 = card(QHBoxLayout, (22, 16, 22, 16), 14)
-        col = QVBoxLayout()
-        col.setSpacing(2)
-        self.adb_title = label("", "")
+        # --- công cụ ADB -----------------------------------------------------------------
+        col.addWidget(label("CÔNG CỤ ADB", "section"))
+        col.addSpacing(10)
+        adb_card = QFrame()
+        adb_card.setObjectName("card")
+        al = QHBoxLayout(adb_card)
+        al.setContentsMargins(20, 14, 20, 14)
+        al.setSpacing(12)
+        c2 = QVBoxLayout()
+        c2.setSpacing(2)
+        self.adb_title = label("")
         self.adb_title.setStyleSheet("font-weight:600;")
-        self.adb_sub = label("", "mono", True)
-        col.addWidget(self.adb_title)
-        col.addWidget(self.adb_sub)
-        l3.addLayout(col, 1)
+        self.adb_sub = label("", "caption", True)
+        c2.addWidget(self.adb_title)
+        c2.addWidget(self.adb_sub)
+        al.addLayout(c2, 1)
         self.bar = QProgressBar()
         self.bar.setRange(0, 100)
-        self.bar.setFixedWidth(140)
+        self.bar.setFixedWidth(120)
         self.bar.hide()
+        self.b_pick = button("Chọn đường dẫn…", "plain")
+        self.b_pick.clicked.connect(self.pick_adb)
         self.b_dl = button("Tải ADB tự động", "secondary")
         self.b_dl.clicked.connect(self.download)
-        l3.addWidget(self.bar)
-        l3.addWidget(self.b_dl)
-        root.addWidget(c3)
-        root.addStretch()
+        al.addWidget(self.bar)
+        al.addWidget(self.b_pick)
+        al.addWidget(self.b_dl)
+        col.addWidget(adb_card)
+        col.addStretch(1)
 
-        state.device_changed.connect(self.render)
+        state.device_changed.connect(self.on_state)
         self.timer = QTimer(self, interval=3000)
         self.timer.timeout.connect(self.poll)
         self.timer.start()
-        self.render()
+        self.status("idle", "Đang tìm thiết bị…", "Hãy kết nối điện thoại bằng cáp USB.")
+        self.render_adb()
         QTimer.singleShot(200, self.poll)
 
-    # --- ADB ----------------------------------------------------------------------
-    def adb_path(self) -> str | None:
-        return find_adb(self.state.config.adb_path)
-
-    def render(self) -> None:
-        s = self.state
-        path = self.adb_path()
-        if s.demo:
-            self.adb_title.setText("Chế độ dùng thử")
-            self.adb_sub.setText("Đang sử dụng thiết bị mô phỏng. Không có dữ liệu nào trên thiết bị thật bị thay đổi.")
-            self.b_dl.hide()
-        else:
-            self.adb_title.setText("ADB đã sẵn sàng" if path else "Chưa có ADB")
-            self.adb_sub.setText(path or "ADB là công cụ chính thức của Google dùng để giao tiếp với thiết bị Android. Chọn “Tải ADB tự động” (khoảng 7 MB).")
-            self.b_dl.setVisible(not path)
-        self.b_scan.setVisible(s.connected)
-        self.b_demo.setVisible(not s.connected)
-        if s.connected:
-            i = s.info
-            model = i.get("model", "")
-            brand = i.get("brand", "")
-            name = model if model.lower().startswith(brand.lower()) else f"{brand} {model}"
-            self.status("ok", name.strip() or "Điện thoại",
-                        f"Android {i.get('android', '?')} · đã kết nối" + (" (mô phỏng)" if s.demo else ""))
-        elif not path:
-            self.status("idle", "Chưa kết nối", "Cần cài đặt ADB trước. Xem mục “Công cụ ADB” bên dưới.")
-
+    # --- trạng thái -----------------------------------------------------------------------
     def status(self, kind: str, title: str, sub: str) -> None:
-        col = {"ok": "#34C759", "warn": "#FF9500", "idle": "#AEAEB2"}[kind]
-        self.tile.color = QColor(col)
-        self.tile.text = {"ok": "✓", "warn": "!", "idle": "☎"}[kind]
-        self.tile.update()
+        self.glyph.set_kind(kind)
+        self.dot.color = QColor(DOT[kind])
+        self.dot.update()
         self.st_title.setText(title)
         self.st_sub.setText(sub)
 
+    def on_state(self) -> None:
+        s = self.state
+        self.b_main.setText("Kết nối lại" if s.paused else "Kiểm tra lại")
+        if not s.connected and s.paused:
+            self.status("idle", "Đã ngắt kết nối", "Chọn “Kết nối lại” khi bạn muốn tiếp tục.")
+
+    def retry(self) -> None:
+        self.state.paused = False
+        self.b_main.setText("Kiểm tra lại")
+        self.status("idle", "Đang tìm thiết bị…", "Hãy kết nối điện thoại bằng cáp USB.")
+        self.poll()
+
+    # --- ADB ------------------------------------------------------------------------------
+    def adb_path(self) -> str | None:
+        return find_adb(self.state.config.adb_path)
+
+    def render_adb(self) -> None:
+        path = self.adb_path()
+        if path:
+            self.adb_title.setText("ADB đã sẵn sàng")
+            self.adb_sub.setText(path)
+        else:
+            self.adb_title.setText("Chưa tìm thấy ADB")
+            self.adb_sub.setText("ADB là công cụ chính thức của Google dùng để giao tiếp với thiết bị Android (khoảng 7 MB).")
+            self.status("warn", "Cần cài đặt ADB", "Chọn “Tải ADB tự động” ở phần Công cụ ADB bên dưới để tiếp tục.")
+        self.b_dl.setVisible(not path)
+        self.b_dl.setProperty("role", "primary" if not path else "secondary")
+        self.b_dl.style().unpolish(self.b_dl)
+        self.b_dl.style().polish(self.b_dl)
+
+    def pick_adb(self) -> None:
+        f, _ = QFileDialog.getOpenFileName(self, "Chọn tệp adb")
+        if f:
+            self.state.config.adb_path = f
+            self.state.config.save()
+            self.render_adb()
+            self.retry()
+
     def poll(self) -> None:
-        if self.busy or self.state.demo:
+        s = self.state
+        if self.busy or s.simulated or s.paused:
             return
         path = self.adb_path()
         if not path:
-            self.render()
+            self.render_adb()
             return
         self.busy = True
-        cur = getattr(self.state.adb, "serial", None)
+        cur = getattr(s.adb, "serial", None)
 
         def work(_w):
             adb = Adb(path)
@@ -173,15 +215,17 @@ class ConnectPage(QWidget):
 
     def on_polled(self, r) -> None:
         self.busy = False
+        s = self.state
+        if s.paused or s.simulated:
+            return
         adb, devs, ready, info = r
         if ready:
             if info is not None:
-                self.state.set_device(adb, info)
-            elif not self.state.connected:
-                self.state.set_device(adb, self.state.info or {})
+                s.set_device(adb, info)
             return
-        if self.state.connected:
-            self.state.disconnect_device()
+        if s.connected:
+            s.disconnect_device()
+            self.toast("Thiết bị đã ngắt kết nối.", False)
         if not devs:
             self.status("idle", "Chưa phát hiện thiết bị", "Hãy kết nối cáp USB và bật Gỡ lỗi USB (xem hướng dẫn bên dưới).")
         elif devs[0].state == "unauthorized":
@@ -191,12 +235,10 @@ class ConnectPage(QWidget):
 
     def on_poll_fail(self, msg: str) -> None:
         self.busy = False
+        if self.state.connected and not self.state.simulated:
+            self.state.disconnect_device()
+            self.toast("Thiết bị đã ngắt kết nối.", False)
         self.status("warn", "Không thể đọc thông tin thiết bị", msg)
-
-    def use_demo(self) -> None:
-        m = MockAdb()
-        self.state.set_device(m, device_info(m), demo=True)
-        self.toast("Đang dùng thiết bị mô phỏng, có sẵn một số ứng dụng quảng cáo giả lập để thử nghiệm.", True)
 
     def download(self) -> None:
         self.b_dl.setEnabled(False)
@@ -208,8 +250,8 @@ class ConnectPage(QWidget):
         self.bar.hide()
         self.b_dl.setEnabled(True)
         self.toast("Đã tải ADB thành công.", True)
-        self.render()
-        self.poll()
+        self.render_adb()
+        self.retry()
 
     def on_dl_fail(self, msg: str) -> None:
         self.bar.hide()
