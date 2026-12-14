@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QFileDialog, QFrame, QGridLayout, QHBoxLayout, QP
 
 from ..adb import Adb, download_platform_tools, find_adb
 from ..device import device_info
-from .guide import BRAND_NOTE, BRANDS, CONNECT_HTML, STEP_NAMES, TIP_AIRPLANE, USB_HTML, dev_html, ol, safe_mode_html
+from .guide import BRAND_NOTE, BRANDS, CONNECT_HTML, STEP_NAMES, TIP_AIRPLANE, USB_HTML, dev_html, safe_mode_html
 from .widgets import Dot, PhoneGlyph, button, label, run_async
 
 DOT = {"ok": "#34C759", "warn": "#FF9500", "idle": "#AEAEB2"}
@@ -113,7 +113,7 @@ class ConnectPage(QWidget):
     # --- các trang của trình hướng dẫn ------------------------------------------------------
     def heading(self, lay, title: str, sub: str | None) -> None:
         t = label(title)
-        t.setStyleSheet("font-weight:700;font-size:22px;")
+        t.setStyleSheet("font-weight:700;font-size:26px;")
         lay.addWidget(t)
         if sub:
             lay.addSpacing(4)
