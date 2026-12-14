@@ -2,24 +2,29 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QProgressBar, QScrollArea, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QFileDialog, QFrame, QGridLayout, QHBoxLayout, QProgressBar, QPushButton,
+                               QLabel, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
 from ..adb import Adb, download_platform_tools, find_adb
 from ..device import device_info
-from .guide import AFTER_HTML, BRAND_NOTE, BRANDS, CONNECT_HTML, TIP_AIRPLANE, USB_HTML, dev_html, safe_mode_html
-from .widgets import Dot, PhoneGlyph, Segmented, Tile, button, label, run_async
+from .guide import BRAND_NOTE, BRANDS, CONNECT_HTML, STEP_NAMES, TIP_AIRPLANE, USB_HTML, dev_html, ol, safe_mode_html
+from .widgets import Dot, PhoneGlyph, button, label, run_async
 
 DOT = {"ok": "#34C759", "warn": "#FF9500", "idle": "#AEAEB2"}
+LAST = len(STEP_NAMES) - 1
 
 
 class ConnectPage(QWidget):
-    """Màn hình đầu tiên: kết nối thiết bị. Hiển thị toàn cửa sổ cho tới khi kết nối thành công."""
+    """Màn hình đầu tiên: trình hướng dẫn từng bước, kết thúc bằng bước kết nối thiết bị."""
 
     def __init__(self, state, toast) -> None:
         super().__init__()
         self.setObjectName("page")
         self.state, self.toast = state, toast
         self.busy = False
+        self.brand_index = -1
+        self.step = 0
+        self.max_step = 0
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -31,27 +36,161 @@ class ConnectPage(QWidget):
         body.setObjectName("page")
         sa.setWidget(body)
         hb = QHBoxLayout(body)
-        hb.setContentsMargins(40, 40, 40, 36)
+        hb.setContentsMargins(40, 36, 40, 32)
         hb.addStretch(1)
         colw = QWidget()
         colw.setObjectName("page")
         colw.setMinimumWidth(600)
-        colw.setMaximumWidth(820)
+        colw.setMaximumWidth(780)
         hb.addWidget(colw, 100)
         hb.addStretch(1)
         col = QVBoxLayout(colw)
         col.setContentsMargins(0, 0, 0, 0)
         col.setSpacing(0)
 
-        # --- phần đầu: hình minh hoạ, tiêu đề, trạng thái ---------------------------------
-        self.glyph = PhoneGlyph(132)
-        col.addWidget(self.glyph, 0, Qt.AlignHCenter)
-        col.addSpacing(10)
         hero = label("Kết nối điện thoại Android", "hero")
         hero.setAlignment(Qt.AlignCenter)
         col.addWidget(hero)
-        col.addSpacing(14)
+        col.addSpacing(6)
+        sub = label("Làm theo 5 bước ngắn dưới đây. Bạn có thể quay lại bất cứ lúc nào.", "subtitle", True)
+        sub.setAlignment(Qt.AlignCenter)
+        col.addWidget(sub)
+        col.addSpacing(22)
 
+        # thanh bước
+        bar = QHBoxLayout()
+        bar.setSpacing(4)
+        self.dots: list[QPushButton] = []
+        for i, name in enumerate(STEP_NAMES):
+            b = QPushButton()
+            b.setObjectName("stepdot")
+            b.setCursor(Qt.PointingHandCursor)
+            b.clicked.connect(lambda _=False, i=i: self.goto(i))
+            bar.addWidget(b, 1)
+            self.dots.append(b)
+        col.addLayout(bar)
+        col.addSpacing(10)
+
+        # thẻ nội dung
+        card = QFrame()
+        card.setObjectName("card")
+        cl = QVBoxLayout(card)
+        cl.setContentsMargins(28, 26, 28, 22)
+        cl.setSpacing(0)
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self.page_brand())
+        self.stack.addWidget(self.page_text("Vào Chế độ an toàn",
+            "Chế độ an toàn tạm thời tắt mọi ứng dụng bạn đã cài, nên quảng cáo sẽ không còn hiện. "
+            "Thành công khi góc màn hình có chữ “Chế độ an toàn”.", "g_safe", alt="g_alt", tip=TIP_AIRPLANE))
+        self.stack.addWidget(self.page_text("Bật Tuỳ chọn nhà phát triển",
+            "Đây là menu ẩn của Android, cần bật một lần để máy tính điều khiển được điện thoại.", "g_dev"))
+        self.stack.addWidget(self.page_text("Bật Gỡ lỗi USB", "Cho phép máy tính trao đổi dữ liệu với điện thoại qua cáp.", None, html=USB_HTML))
+        self.stack.addWidget(self.page_connect())
+        cl.addWidget(self.stack)
+        cl.addSpacing(22)
+        nav = QHBoxLayout()
+        self.b_back = button("‹  Quay lại", "plain")
+        self.b_back.clicked.connect(lambda: self.goto(self.step - 1))
+        self.b_next = button("Tiếp tục  ›", "primary")
+        self.b_next.setMinimumWidth(150)
+        self.b_next.clicked.connect(lambda: self.goto(self.step + 1))
+        nav.addWidget(self.b_back)
+        nav.addStretch()
+        nav.addWidget(self.b_next)
+        cl.addLayout(nav)
+        col.addWidget(card)
+        col.addStretch(1)
+
+        state.device_changed.connect(self.on_state)
+        self.timer = QTimer(self, interval=3000)
+        self.timer.timeout.connect(self.poll)
+        self.timer.start()
+        self.status("idle", "Đang tìm thiết bị…", "Hãy kết nối điện thoại bằng cáp USB.")
+        self.render_adb()
+        self.goto(0)
+        QTimer.singleShot(200, self.poll)
+
+    # --- các trang của trình hướng dẫn ------------------------------------------------------
+    def heading(self, lay, title: str, sub: str | None) -> None:
+        t = label(title)
+        t.setStyleSheet("font-weight:700;font-size:22px;")
+        lay.addWidget(t)
+        if sub:
+            lay.addSpacing(4)
+            lay.addWidget(label(sub, "muted", True))
+        lay.addSpacing(16)
+
+    def body_label(self, html: str) -> QLabel:
+        b = label(html, "", True)
+        b.setTextFormat(Qt.RichText)
+        b.setStyleSheet("font-size:15px;")
+        return b
+
+    def page_brand(self) -> QWidget:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(0, 0, 0, 0)
+        self.heading(v, "Điện thoại của bạn là hãng nào?", "Mỗi hãng có cách thao tác hơi khác nhau. Chọn đúng hãng để xem hướng dẫn chính xác.")
+        grid = QGridLayout()
+        grid.setSpacing(10)
+        self.brand_btns = []
+        for i, b in enumerate(BRANDS):
+            btn = QPushButton(b)
+            btn.setObjectName("brand")
+            btn.setCheckable(True)
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.clicked.connect(lambda _=False, i=i: self.pick_brand(i))
+            grid.addWidget(btn, i // 4, i % 4)
+            self.brand_btns.append(btn)
+        v.addLayout(grid)
+        v.addSpacing(10)
+        self.brand_note = label("", "caption", True)
+        v.addWidget(self.brand_note)
+        v.addStretch()
+        return w
+
+    def page_text(self, title, sub, attr, html="", alt=None, tip=None) -> QWidget:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(0, 0, 0, 0)
+        self.heading(v, title, sub)
+        body = self.body_label(html)
+        v.addWidget(body)
+        if attr:
+            setattr(self, attr, body)
+        if alt:
+            v.addSpacing(14)
+            f = QFrame()
+            f.setObjectName("altcard")
+            fl = QVBoxLayout(f)
+            fl.setContentsMargins(16, 14, 16, 14)
+            t = label("Không được? Thử cách này")
+            t.setStyleSheet("font-weight:600;")
+            fl.addWidget(t)
+            a = self.body_label("")
+            fl.addWidget(a)
+            setattr(self, alt, a)
+            v.addWidget(f)
+        if tip:
+            v.addSpacing(10)
+            f = QFrame()
+            f.setObjectName("tipcard")
+            fl = QVBoxLayout(f)
+            fl.setContentsMargins(16, 12, 16, 12)
+            fl.addWidget(label(tip, "", True))
+            v.addWidget(f)
+        v.addStretch()
+        return w
+
+    def page_connect(self) -> QWidget:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.setContentsMargins(0, 0, 0, 0)
+        self.heading(v, "Kết nối với máy tính", None)
+        v.addWidget(self.body_label(CONNECT_HTML))
+        v.addSpacing(16)
+        self.glyph = PhoneGlyph(110)
+        v.addWidget(self.glyph, 0, Qt.AlignHCenter)
         row = QHBoxLayout()
         row.setSpacing(9)
         row.addStretch()
@@ -60,52 +199,22 @@ class ConnectPage(QWidget):
         row.addWidget(self.dot)
         row.addWidget(self.st_title)
         row.addStretch()
-        col.addLayout(row)
-        col.addSpacing(4)
+        v.addLayout(row)
+        v.addSpacing(4)
         self.st_sub = label("", "subtitle", True)
         self.st_sub.setAlignment(Qt.AlignCenter)
-        col.addWidget(self.st_sub)
-        col.addSpacing(18)
+        v.addWidget(self.st_sub)
+        v.addSpacing(12)
         self.b_main = button("Kiểm tra lại", "primary")
         self.b_main.setMinimumWidth(160)
         self.b_main.clicked.connect(self.retry)
-        col.addWidget(self.b_main, 0, Qt.AlignHCenter)
-        col.addSpacing(34)
+        v.addWidget(self.b_main, 0, Qt.AlignHCenter)
+        v.addSpacing(18)
 
-        # --- hướng dẫn từng bước ---------------------------------------------------------
-        col.addWidget(label("HƯỚNG DẪN TỪNG BƯỚC", "section"))
-        col.addSpacing(6)
-        intro = label("Làm lần lượt từ bước 1 đến bước 5. Hãy chọn hãng điện thoại của bạn để xem đúng thao tác.", "muted", True)
-        col.addWidget(intro)
-        col.addSpacing(10)
-        self.brand = Segmented(BRANDS)
-        self.brand.changed.connect(self.render_guide)
-        col.addWidget(self.brand, 0, Qt.AlignLeft)
-        col.addSpacing(6)
-        self.brand_note = label("", "caption", True)
-        col.addWidget(self.brand_note)
-        col.addSpacing(12)
-        tip = label(TIP_AIRPLANE, "caption", True)
-        col.addWidget(tip)
-        col.addSpacing(12)
-        self.g_safe = self.g_dev = None
-        self.stage(col, 1, "Khởi động vào Chế độ an toàn",
-                   "Chế độ an toàn tạm thời tắt mọi ứng dụng bạn đã cài, nên quảng cáo pop-up sẽ không còn xuất hiện. "
-                   "Dấu hiệu thành công: góc dưới màn hình có chữ “Chế độ an toàn”.", "g_safe")
-        self.stage(col, 2, "Bật Tuỳ chọn nhà phát triển", None, "g_dev")
-        self.stage(col, 3, "Bật Gỡ lỗi USB", None, None, USB_HTML)
-        self.stage(col, 4, "Kết nối cáp USB và cấp quyền", None, None, CONNECT_HTML)
-        self.stage(col, 5, "Quét và gỡ ứng dụng rác", None, None, AFTER_HTML)
-        self.render_guide()
-        col.addSpacing(14)
-
-        # --- công cụ ADB -----------------------------------------------------------------
-        col.addWidget(label("CÔNG CỤ ADB", "section"))
-        col.addSpacing(10)
         adb_card = QFrame()
-        adb_card.setObjectName("card")
+        adb_card.setObjectName("altcard")
         al = QHBoxLayout(adb_card)
-        al.setContentsMargins(20, 14, 20, 14)
+        al.setContentsMargins(18, 12, 18, 12)
         al.setSpacing(12)
         c2 = QVBoxLayout()
         c2.setSpacing(2)
@@ -126,51 +235,42 @@ class ConnectPage(QWidget):
         al.addWidget(self.bar)
         al.addWidget(self.b_pick)
         al.addWidget(self.b_dl)
-        col.addWidget(adb_card)
-        col.addStretch(1)
+        v.addWidget(adb_card)
+        v.addStretch()
+        return w
 
-        state.device_changed.connect(self.on_state)
-        self.timer = QTimer(self, interval=3000)
-        self.timer.timeout.connect(self.poll)
-        self.timer.start()
-        self.status("idle", "Đang tìm thiết bị…", "Hãy kết nối điện thoại bằng cáp USB.")
-        self.render_adb()
-        QTimer.singleShot(200, self.poll)
+    # --- điều hướng ---------------------------------------------------------------------------
+    def pick_brand(self, i: int) -> None:
+        self.brand_index = i
+        for j, b in enumerate(self.brand_btns):
+            b.setChecked(i == j)
+        name = BRANDS[i]
+        self.brand_note.setText(BRAND_NOTE[name])
+        self.g_safe.setText(safe_mode_html(name, alt=False))
+        self.g_alt.setText(safe_mode_html(name, alt=True))
+        self.g_dev.setText(dev_html(name))
+        self.sync_nav()
 
-    # --- hướng dẫn ------------------------------------------------------------------------
-    def stage(self, col, n: int, title: str, sub: str | None, attr: str | None, html: str = "") -> None:
-        f = QFrame()
-        f.setObjectName("stepcard")
-        row = QHBoxLayout(f)
-        row.setContentsMargins(18, 16, 18, 18)
-        row.setSpacing(16)
-        num = Tile(f"step{n}", 32, str(n))
-        num.color = QColor("#0071E3")
-        row.addWidget(num, 0, Qt.AlignTop)
-        v = QVBoxLayout()
-        v.setSpacing(6)
-        t = label(title)
-        t.setStyleSheet("font-weight:600;font-size:16px;")
-        v.addWidget(t)
-        if sub:
-            v.addWidget(label(sub, "muted", True))
-        body = label(html, "", True)
-        body.setTextFormat(Qt.RichText)
-        body.setStyleSheet("line-height:150%;")
-        v.addWidget(body)
-        row.addLayout(v, 1)
-        if attr:
-            setattr(self, attr, body)
-        col.addWidget(f)
-        col.addSpacing(10)
+    def goto(self, i: int) -> None:
+        if i < 0 or i > LAST or (i > 0 and self.brand_index < 0):
+            return
+        self.step = i
+        self.max_step = max(self.max_step, i)
+        self.stack.setCurrentIndex(i)
+        self.sync_nav()
 
-    def render_guide(self, _i: int = 0) -> None:
-        b = BRANDS[self.brand.index]
-        self.brand_note.setText(BRAND_NOTE[b])
-        self.g_safe.setText(safe_mode_html(b))
-        self.g_dev.setText(dev_html(b))
+    def sync_nav(self) -> None:
+        for i, b in enumerate(self.dots):
+            state = "current" if i == self.step else ("done" if i < self.step else "todo")
+            b.setText(("✓  " if state == "done" else f"{i + 1}.  ") + STEP_NAMES[i])
+            b.setProperty("state", state)
+            b.setEnabled(i == 0 or self.brand_index >= 0)
+            b.style().unpolish(b)
+            b.style().polish(b)
+        self.b_back.setVisible(self.step > 0)
+        self.b_next.setVisible(self.step < LAST)
+        self.b_next.setEnabled(self.step > 0 or self.brand_index >= 0)
 
-    # --- trạng thái -----------------------------------------------------------------------
     def status(self, kind: str, title: str, sub: str) -> None:
         self.glyph.set_kind(kind)
         self.dot.color = QColor(DOT[kind])
@@ -202,7 +302,7 @@ class ConnectPage(QWidget):
         else:
             self.adb_title.setText("Chưa tìm thấy ADB")
             self.adb_sub.setText("ADB là công cụ chính thức của Google dùng để giao tiếp với thiết bị Android (khoảng 7 MB).")
-            self.status("warn", "Cần cài đặt ADB", "Chọn “Tải ADB tự động” ở phần Công cụ ADB bên dưới để tiếp tục.")
+            self.status("warn", "Cần cài đặt ADB", "Chọn “Tải ADB tự động” ở khung bên dưới để tiếp tục.")
         self.b_dl.setVisible(not path)
         self.b_dl.setProperty("role", "primary" if not path else "secondary")
         self.b_dl.style().unpolish(self.b_dl)
@@ -255,7 +355,7 @@ class ConnectPage(QWidget):
             s.disconnect_device()
             self.toast("Thiết bị đã ngắt kết nối.", False)
         if not devs:
-            self.status("idle", "Chưa phát hiện thiết bị", "Hãy kết nối cáp USB và bật Gỡ lỗi USB (xem hướng dẫn bên dưới).")
+            self.status("idle", "Chưa phát hiện thiết bị", "Hãy kết nối cáp USB và bật Gỡ lỗi USB (xem lại các bước trước).")
         elif devs[0].state == "unauthorized":
             self.status("warn", "Đang chờ cấp quyền", "Hãy xem màn hình điện thoại và chọn “Cho phép” trong hộp thoại Gỡ lỗi USB.")
         else:

@@ -29,6 +29,12 @@ def test_scan_and_disable_flow(monkeypatch):
     app.setStyleSheet(QSS)
     w = MainWindow(); w.show()
     assert w.root.currentIndex() == 0          # mở app: màn hình kết nối
+    c = w.p_connect                           # trình hướng dẫn: phải chọn hãng mới đi tiếp được
+    c.goto(1); assert c.step == 0 and not c.b_next.isEnabled()
+    c.brand_btns[0].click(); assert c.b_next.isEnabled()
+    for k in range(1, 5):
+        c.b_next.click(); assert c.step == k
+    c.b_back.click(); assert c.step == 3
     m = MockAdb()
     w.state.set_device(m, device_info(m), simulated=True)
     assert w.root.currentIndex() == 1          # đã kết nối: vào các tính năng

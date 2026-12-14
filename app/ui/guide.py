@@ -72,11 +72,9 @@ def ol(items: list[str]) -> str:
     return "<br>".join(f"<b>{i}.</b>&nbsp;{t}" for i, t in enumerate(items, 1))
 
 
-def safe_mode_html(brand: str) -> str:
-    main, alt = SAFE_MODE[brand]
-    return (ol(main)
-            + "<br><br><span style='color:#6E6E73'><b>Nếu quảng cáo che menu nguồn hoặc không thấy mục Chế độ an toàn:</b></span><br>"
-            + ol(alt))
+def safe_mode_html(brand: str, alt: bool = False) -> str:
+    main, other = SAFE_MODE[brand]
+    return ol(other if alt else main)
 
 
 def dev_html(brand: str) -> str:
@@ -93,7 +91,7 @@ USB_HTML = ol([
 CONNECT_HTML = ol([
     "Dùng cáp USB <b>có hỗ trợ truyền dữ liệu</b> (một số cáp sạc rẻ tiền chỉ sạc được, không nhận thiết bị).",
     "Cắm điện thoại vào máy tính. Trên điện thoại sẽ hiện hộp thoại “Cho phép gỡ lỗi USB?”: tích <b>Luôn cho phép từ máy tính này</b> rồi chạm <b>Cho phép</b>.",
-    "Nếu ở trên đã bật “Tải ADB tự động” xong, ứng dụng sẽ tự nhận thiết bị trong vài giây.",
+    "Nếu khung ADB bên dưới báo “ADB đã sẵn sàng” (hoặc bạn đã bấm “Tải ADB tự động” xong), ứng dụng sẽ tự nhận thiết bị trong vài giây.",
 ])
 
 AFTER_HTML = ol([
@@ -104,3 +102,6 @@ AFTER_HTML = ol([
 
 TIP_AIRPLANE = ("Mẹo: nếu quảng cáo hiện quá nhanh, kéo thanh thông báo xuống và bật <b>Chế độ máy bay</b> trước khi làm các bước trên. "
                 "Quảng cáo cần Internet nên thường sẽ ngừng hiện.")
+
+
+STEP_NAMES = ["Hãng máy", "Chế độ an toàn", "Nhà phát triển", "Gỡ lỗi USB", "Kết nối"]

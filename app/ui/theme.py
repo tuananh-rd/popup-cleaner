@@ -69,6 +69,14 @@ QPushButton:disabled {{ background: #EDEDF0; color: #AEAEB2; }}
 QFrame#segmented {{ background: #E3E3E8; border-radius: 9px; }}
 QPushButton#seg {{ background: transparent; border-radius: 8px; padding: 6px 18px; font-weight: 500; }}
 QPushButton#seg:checked {{ background: white; font-weight: 600; }}
+QPushButton#brand {{ background: {CARD}; border: 1px solid #E0E0E5; border-radius: 14px; padding: 18px 10px; font-size: 15px; font-weight: 600; }}
+QPushButton#brand:hover {{ border-color: {BLUE}; }}
+QPushButton#brand:checked {{ background: rgba(0,113,227,0.10); border: 2px solid {BLUE}; color: {BLUE}; }}
+QPushButton#stepdot {{ background: transparent; border: none; padding: 6px 4px; color: #8E8E93; font-weight: 500; }}
+QPushButton#stepdot[state="current"] {{ color: {BLUE}; font-weight: 700; }}
+QPushButton#stepdot[state="done"] {{ color: {GREEN}; }}
+QFrame#tipcard {{ background: #FFF6E5; border-radius: 12px; border: none; }}
+QFrame#altcard {{ background: #F0F0F5; border-radius: 12px; border: none; }}
 
 /* Pill */
 QLabel#pill {{ border-radius: 10px; padding: 3px 11px; font-size: 12px; font-weight: 600; }}
