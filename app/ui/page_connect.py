@@ -6,13 +6,9 @@ from PySide6.QtWidgets import (QFileDialog, QFrame, QHBoxLayout, QProgressBar, Q
 
 from ..adb import Adb, download_platform_tools, find_adb
 from ..device import device_info
-from .widgets import Dot, PhoneGlyph, Tile, button, label, run_async
+from .guide import AFTER_HTML, BRAND_NOTE, BRANDS, CONNECT_HTML, TIP_AIRPLANE, USB_HTML, dev_html, safe_mode_html
+from .widgets import Dot, PhoneGlyph, Segmented, Tile, button, label, run_async
 
-STEPS = [
-    ("Bật Tuỳ chọn nhà phát triển", "Vào Cài đặt → Giới thiệu điện thoại → nhấn 7 lần vào “Số hiệu bản dựng”."),
-    ("Bật Gỡ lỗi USB", "Vào Cài đặt → Tuỳ chọn nhà phát triển → bật “Gỡ lỗi USB”."),
-    ("Kết nối cáp và cấp quyền", "Cắm cáp USB, chọn “Luôn cho phép từ máy tính này” rồi nhấn Cho phép trên điện thoại."),
-]
 DOT = {"ok": "#34C759", "warn": "#FF9500", "idle": "#AEAEB2"}
 
 
@@ -76,33 +72,32 @@ class ConnectPage(QWidget):
         col.addWidget(self.b_main, 0, Qt.AlignHCenter)
         col.addSpacing(34)
 
-        # --- 3 bước chuẩn bị -------------------------------------------------------------
-        col.addWidget(label("CHUẨN BỊ ĐIỆN THOẠI", "section"))
+        # --- hướng dẫn từng bước ---------------------------------------------------------
+        col.addWidget(label("HƯỚNG DẪN TỪNG BƯỚC", "section"))
+        col.addSpacing(6)
+        intro = label("Làm lần lượt từ bước 1 đến bước 5. Hãy chọn hãng điện thoại của bạn để xem đúng thao tác.", "muted", True)
+        col.addWidget(intro)
         col.addSpacing(10)
-        steps = QHBoxLayout()
-        steps.setSpacing(14)
-        for i, (t, d) in enumerate(STEPS, 1):
-            f = QFrame()
-            f.setObjectName("stepcard")
-            fl = QVBoxLayout(f)
-            fl.setContentsMargins(18, 16, 18, 18)
-            fl.setSpacing(6)
-            n = Tile(f"step{i}", 30, str(i))
-            n.color = QColor("#0071E3")
-            fl.addWidget(n, 0, Qt.AlignLeft)
-            fl.addSpacing(4)
-            tt = label(t)
-            tt.setStyleSheet("font-weight:600;font-size:15px;")
-            tt.setWordWrap(True)
-            fl.addWidget(tt)
-            fl.addWidget(label(d, "muted", True))
-            fl.addStretch()
-            steps.addWidget(f, 1)
-        col.addLayout(steps)
+        self.brand = Segmented(BRANDS)
+        self.brand.changed.connect(self.render_guide)
+        col.addWidget(self.brand, 0, Qt.AlignLeft)
+        col.addSpacing(6)
+        self.brand_note = label("", "caption", True)
+        col.addWidget(self.brand_note)
         col.addSpacing(12)
-        tip = label("Nếu quảng cáo che kín màn hình, hãy khởi động thiết bị ở Chế độ an toàn (nhấn giữ nút nguồn, sau đó nhấn giữ “Tắt nguồn”) để truy cập Cài đặt.", "caption", True)
+        tip = label(TIP_AIRPLANE, "caption", True)
         col.addWidget(tip)
-        col.addSpacing(26)
+        col.addSpacing(12)
+        self.g_safe = self.g_dev = None
+        self.stage(col, 1, "Khởi động vào Chế độ an toàn",
+                   "Chế độ an toàn tạm thời tắt mọi ứng dụng bạn đã cài, nên quảng cáo pop-up sẽ không còn xuất hiện. "
+                   "Dấu hiệu thành công: góc dưới màn hình có chữ “Chế độ an toàn”.", "g_safe")
+        self.stage(col, 2, "Bật Tuỳ chọn nhà phát triển", None, "g_dev")
+        self.stage(col, 3, "Bật Gỡ lỗi USB", None, None, USB_HTML)
+        self.stage(col, 4, "Kết nối cáp USB và cấp quyền", None, None, CONNECT_HTML)
+        self.stage(col, 5, "Quét và gỡ ứng dụng rác", None, None, AFTER_HTML)
+        self.render_guide()
+        col.addSpacing(14)
 
         # --- công cụ ADB -----------------------------------------------------------------
         col.addWidget(label("CÔNG CỤ ADB", "section"))
@@ -141,6 +136,39 @@ class ConnectPage(QWidget):
         self.status("idle", "Đang tìm thiết bị…", "Hãy kết nối điện thoại bằng cáp USB.")
         self.render_adb()
         QTimer.singleShot(200, self.poll)
+
+    # --- hướng dẫn ------------------------------------------------------------------------
+    def stage(self, col, n: int, title: str, sub: str | None, attr: str | None, html: str = "") -> None:
+        f = QFrame()
+        f.setObjectName("stepcard")
+        row = QHBoxLayout(f)
+        row.setContentsMargins(18, 16, 18, 18)
+        row.setSpacing(16)
+        num = Tile(f"step{n}", 32, str(n))
+        num.color = QColor("#0071E3")
+        row.addWidget(num, 0, Qt.AlignTop)
+        v = QVBoxLayout()
+        v.setSpacing(6)
+        t = label(title)
+        t.setStyleSheet("font-weight:600;font-size:16px;")
+        v.addWidget(t)
+        if sub:
+            v.addWidget(label(sub, "muted", True))
+        body = label(html, "", True)
+        body.setTextFormat(Qt.RichText)
+        body.setStyleSheet("line-height:150%;")
+        v.addWidget(body)
+        row.addLayout(v, 1)
+        if attr:
+            setattr(self, attr, body)
+        col.addWidget(f)
+        col.addSpacing(10)
+
+    def render_guide(self, _i: int = 0) -> None:
+        b = BRANDS[self.brand.index]
+        self.brand_note.setText(BRAND_NOTE[b])
+        self.g_safe.setText(safe_mode_html(b))
+        self.g_dev.setText(dev_html(b))
 
     # --- trạng thái -----------------------------------------------------------------------
     def status(self, kind: str, title: str, sub: str) -> None:
